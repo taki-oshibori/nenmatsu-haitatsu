@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>年末 おしぼり配達予定</title>
+<style>
+  :root{
+    --ink:#1f2a33; --sub:#5f6b75; --line:#d9dee3; --bg:#f4f6f8; --card:#fff;
+    --main:#1d6fb8; --main-l:#e6f0fa; --pm:#fff4e0; --pm-ink:#a35a00;
+    --warn:#c62828; --warn-l:#fdecea; --ok:#2e7d32; --ok-l:#e8f5e9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--ink);background:var(--bg);font-size:15px}
+  header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+  h1{margin:0;padding:10px 14px 4px;font-size:17px}
+  h1 small{font-weight:normal;color:var(--sub);font-size:13px;margin-left:6px}
+  body:not(.admin) .adm{display:none}
+  .sync{float:right;font-size:12px;font-weight:normal;padding:3px 9px;border-radius:999px;background:#e9ecef;color:var(--sub);cursor:pointer;margin-top:1px}
+  .sync.ok{background:var(--ok-l);color:var(--ok)}
+  .sync.busy{background:var(--main-l);color:var(--main)}
+  .sync.ng{background:var(--warn-l);color:var(--warn);font-weight:bold}
+  .demo{background:#fff3cd;color:#7a5b00;font-size:12px;padding:4px 14px}
+  .refresh{background:#fff;border:1px solid var(--main);color:var(--main);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px;margin-left:auto}
+  nav{display:flex;gap:4px;padding:6px 10px 0}
+  nav button{flex:1;border:1px solid var(--line);border-bottom:none;background:#eef1f4;padding:9px 4px;font-size:14px;border-radius:8px 8px 0 0;cursor:pointer;color:var(--sub);font-weight:bold}
+  nav button.on{background:var(--main);color:#fff;border-color:var(--main)}
+  main{padding:12px;max-width:1100px;margin:0 auto}
+  .sheet{display:none}
+  .sheet.on{display:block}
+  .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .lbl{font-size:13px;color:var(--sub);font-weight:bold}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .chip.on{background:var(--main);border-color:var(--main);color:#fff;font-weight:bold}
+  .chip.add{border-style:dashed;color:var(--main)}
+  .hint{margin:4px 0 10px;color:var(--sub);font-size:13px}
+  .tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:0;text-align:center;white-space:nowrap}
+  thead th{background:#f0f3f6;font-size:13px;padding:5px 4px}
+  th.pn{position:sticky;left:0;z-index:2;background:#fafbfc;text-align:left;padding:6px 8px;font-size:14px;min-width:120px}
+  thead th.pn{background:#f0f3f6;z-index:3}
+  th.pn small{color:var(--sub);font-weight:normal;font-size:11px;margin-left:4px}
+  th.sl{font-weight:normal;font-size:12px;color:var(--sub)}
+  th.sl.pm,td.pm{background:var(--pm)}
+  th.sl.pm{color:var(--pm-ink)}
+  .pmbtn{margin-top:3px;font-size:11px;border:1px solid var(--pm-ink);color:var(--pm-ink);background:#fff;border-radius:4px;padding:2px 6px;cursor:pointer}
+  .pmbtn.del{border-color:#999;color:#777}
+  td input{width:46px;height:36px;border:none;background:transparent;text-align:center;font-size:16px;font-family:inherit;color:var(--ink)}
+  td input:focus{outline:2px solid var(--main);background:var(--main-l)}
+  td.tot,th.tot{background:#f6f8fa;font-weight:bold;min-width:44px;padding:4px}
+  tr.ft th,tr.ft td{background:#eef2f6;font-weight:bold;padding:6px 4px}
+  .ro td{padding:7px 4px;font-size:15px;min-width:40px}
+  .ro td.z{color:#c4cad0}
+  .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+  button.ghost{background:#fff;border:1px solid var(--line);color:var(--sub);padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .card .t{font-size:12px;color:var(--sub)}
+  .card .v{font-size:26px;font-weight:bold;margin-top:2px}
+  .card .v small{font-size:13px;font-weight:normal;color:var(--sub);margin-left:3px}
+  .card.need{border-color:var(--warn);background:var(--warn-l)}
+  .card.need .v{color:var(--warn)}
+  .card.good{border-color:var(--ok);background:var(--ok-l)}
+  .card.good .v{color:var(--ok)}
+  h2{font-size:15px;margin:18px 0 8px;padding-left:8px;border-left:4px solid var(--main)}
+  .ctl{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:12px;align-items:center}
+  .ctl label{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+  .ctl select,.ctl input[type=date]{font-size:15px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;font-family:inherit}
+  .sumt td{padding:7px 8px;font-size:15px}
+  .sumt td.need{background:var(--warn-l);color:var(--warn);font-weight:bold}
+  .sumt td.okc{color:var(--ok)}
+  .sumt td.left{text-align:left;font-size:13px}
+  .daycell b{display:block;font-size:16px}
+  .daycell span{display:block;font-size:11px;color:var(--sub)}
+  .ev{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+  .ev summary{padding:9px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .ev.done{opacity:.5}
+  .ev.next{border:2px solid var(--main)}
+  .ev .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#e9ecef;color:var(--sub);margin-left:6px}
+  .ev.next .tag{background:var(--main);color:#fff}
+  .ev .n{font-weight:bold;font-size:17px}
+  .ev ul{margin:0;padding:4px 14px 10px 30px;columns:2;font-size:14px}
+  .stk td input{width:80px;height:38px;border:1px solid var(--line);border-radius:6px;font-size:17px}
+  .stk td{padding:5px 8px}
+  .note{font-size:12px;color:var(--sub);margin-top:8px}
+  .empty{padding:24px;text-align:center;color:var(--sub)}
+  .pick{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .pickq{margin:0 0 12px;font-size:16px;font-weight:bold}
+  .pickg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+  .pickb{border:2px solid var(--main);background:#fff;border-radius:10px;padding:14px 6px;cursor:pointer;font-family:inherit}
+  .pickb b{display:block;font-size:22px;color:var(--main)}
+  .pickb span{display:block;font-size:12px;color:var(--sub);margin-top:4px}
+  .pickb:active{background:var(--main-l)}
+  .pickb.full{background:var(--ok-l);border-color:var(--ok)}
+  .pickb.full b{color:var(--ok)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+  .mbox{background:#fff;border-radius:12px;padding:20px;max-width:340px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  .mbox p{margin:0 0 18px;font-size:16px;line-height:1.6;text-align:center}
+  .mbox small{color:var(--warn)}
+  .mbtns{display:flex;gap:10px}
+  .mbtns button{flex:1;padding:12px;font-size:16px;border-radius:8px;cursor:pointer;font-family:inherit}
+  .mcancel{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .mok{background:var(--warn);border:1px solid var(--warn);color:#fff;font-weight:bold}
+  .who{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+  .whon{font-size:24px;font-weight:bold;color:#fff;background:var(--main);padding:3px 14px;border-radius:8px}
+  .paste{width:100%;min-height:70px;font-size:14px;font-family:inherit;border:1px dashed var(--main);border-radius:8px;padding:8px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>年末 おしぼり配達予定<small>12/23(水)〜12/29(火)</small><span id="sync" class="sync"></span></h1><div id="demo" class="demo" hidden>デモ表示です（数字はこの端末にだけ保存されます）</div>
+  <nav id="tabs">
+    <button data-t="input" class="on">① 入力</button>
+    <button data-t="check">② 確認</button>
+    <button data-t="sum" class="adm">③ 集計</button>
+    <button data-t="stock" class="adm">④ 在庫</button>
+  </nav>
+</header>
+<main>
+  <section id="input" class="sheet on"></section>
+  <section id="check" class="sheet"></section>
+  <section id="sum" class="sheet"></section>
+  <section id="stock" class="sheet"></section>
+</main>
+
+<script>
+// ===== 基本データ =====
+const PRODUCTS = [
+  ["レギュラー"],["スタンダード"],["ハイグレード"],["ボーダー140"],["ブラック"],
+  ["イエロー"],["ミックス"],["ブラウン"],["コスタリカ"],["らんぷ"],["支留比亜"],["コメダ"],
+  ["ショコラ"],["オレンジ"],["グリーン"],["（無地）ハイグレード"],["ベイコート"]
+];
+const DATES = [23,24,25,26,28,29].map(d => `2026-12-${d}`);   // 12/27は配達なし
+const DRIVERS = [5,6,7,8,10,13,14,15,16,17,18].map(n => `${n}号車`);
+const WD = "日月火水木金土";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso = t => t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const t = parse(s); t.setDate(t.getDate()+n); return iso(t); };
+const lab = s => { const t = parse(s); return `${t.getMonth()+1}/${t.getDate()}(${WD[t.getDay()]})`; };
+const TODAY = iso(new Date());
+const pname = p => esc(p[0]) + (p[1] ? `<small>${esc(p[1])}</small>` : "");
+
+// ===== 保存（スプレッドシート）=====
+// Apps Script のウェブアプリURL。空のときはデモ表示（この端末だけに保存）。
+const API = "";
+const DEMO = !API;
+const KEY = DEMO ? "oshiboriHaitatsu2026_demo" : "oshiboriHaitatsu2026_v3";
+
+// 管理者：リンクの ?kanri=合言葉 で開くと ③集計・④在庫 が出る（合言葉はこの端末に覚える）
+(() => {
+  const k = new URLSearchParams(location.search).get("kanri");
+  if (k) { localStorage.setItem("oshiboriHaitatsuAdmin", k); history.replaceState(null, "", location.pathname); }
+})();
+const ADMIN_KEY = localStorage.getItem("oshiboriHaitatsuAdmin") || "";
+const IS_ADMIN = DEMO || !!ADMIN_KEY;
+
+function blank(){
+  return { drivers:DRIVERS.slice(), cur:"", q:{}, pm:{}, stock:{}, stockAt:"",
+           checkWho:"__all", onlyUsed:true, loaded:"none", loadedDay:"",
+           dirty:{}, dirtyStock:false };
+}
+function sample(){
+  const s = blank(); let seed = 11;
+  const r = () => (seed = (seed*9301+49297) % 233280) / 233280;
+  for (const dr of s.drivers){
+    s.q[dr] = {}; s.pm[dr] = {};
+    const picks = [0].concat(PRODUCTS.map((p, i) => i).filter(i => i && r() < 0.3));
+    for (const d of DATES) for (const pi of picks){
+      if (r() < 0.25) continue;
+      s.q[dr][`${d}|am|${pi}`] = Math.max(1, Math.round(r() * (pi===0 ? 6 : 3)));
+    }
+  }
+  PRODUCTS.forEach((p,i) => s.stock[i] = Math.round(r()*20) + (i===0 ? 60 : 0));
+  s.stockAt = "サンプルの数字";
+  return s;
+}
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.drivers) return Object.assign(blank(), s); } catch(e){}
+  return DEMO ? sample() : blank();
+}
+let S = load();
+S.drivers = DRIVERS.slice();
+if (S.loadedDay !== TODAY){ S.loaded = "none"; S.loadedDay = TODAY; }
+let BASE = TODAY;   // 集計の基準日（開くたびに今日）
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+// --- 送る・受け取る ---
+let ver = 0, sending = false, timer = null, lastErr = "", fetching = null;
+function setSync(st, text){ const el = $("#sync"); if (!el) return; el.className = "sync " + st; el.textContent = text; }
+function showSync(){
+  if (DEMO) return setSync("", "デモ");
+  if (sending) return setSync("busy", "保存中…");
+  const pend = Object.keys(S.dirty).length || S.dirtyStock;
+  if (pend) return setSync(lastErr ? "ng" : "busy", lastErr ? "⚠ 未送信（押すと再送）" : "保存待ち…");
+  setSync("ok", "✓ 保存済み");
+}
+function merge(d){
+  if (!d || !d.drivers) return;
+  for (const dr of DRIVERS){
+    if (S.dirty[dr]) continue;   // まだ送っていない分は手元を優先
+    const x = d.drivers[dr] || {};
+    S.q[dr] = x.q || {}; S.pm[dr] = x.pm || {};
+  }
+  if (!S.dirtyStock){ S.stock = d.stock || {}; S.stockAt = d.stockAt || ""; }
+  save();
+}
+async function api(body){
+  const opt = body ? { method:"POST", body: JSON.stringify(body) } : {};
+  const r = await fetch(API + (body ? "" : "?t=" + Date.now()), opt);
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "保存できませんでした");
+  return j;
+}
+function markDirty(dr){ S.dirty[dr] = ++ver; save(); schedule(); }
+function markStock(){ S.dirtyStock = ++ver; save(); schedule(); }
+function schedule(delay = 1200){
+  if (DEMO) return;
+  clearTimeout(timer); timer = setTimeout(flush, delay); showSync();
+}
+async function flush(){
+  if (DEMO || sending) return;
+  const drs = Object.keys(S.dirty);
+  if (!drs.length && !S.dirtyStock){ showSync(); return; }
+  sending = true; showSync();
+  try {
+    let last = null;
+    for (const dr of drs){
+      const v = S.dirty[dr];
+      last = await api({ action:"saveDriver", driver:dr, data:{ q:S.q[dr] || {}, pm:S.pm[dr] || {} } });
+      if (S.dirty[dr] === v) delete S.dirty[dr];
+    }
+    if (S.dirtyStock){
+      const v = S.dirtyStock;
+      last = await api({ action:"saveStock", key:ADMIN_KEY, stock:S.stock });
+      if (S.dirtyStock === v) S.dirtyStock = false;
+    }
+    lastErr = ""; merge(last); save();
+  } catch(e){
+    lastErr = e.message || "通信エラー";
+    if (/管理者/.test(lastErr)){ S.dirtyStock = false; save(); alert(lastErr); lastErr = ""; }
+    clearTimeout(timer); timer = setTimeout(flush, 15000);   // 15秒後にもう一度
+  }
+  sending = false; showSync();
+  if (Object.keys(S.dirty).length || S.dirtyStock) if (!lastErr) schedule(300);
+}
+// 最新を受け取る。done は受け取った後に呼ぶ（入力中の画面は作り直さない）
+function refresh(done){
+  if (DEMO){ done && done(); return Promise.resolve(); }
+  if (!fetching){
+    setSync("busy", "読み込み中…");
+    fetching = api().then(d => { merge(d); lastErr = ""; })
+      .catch(e => { lastErr = "読み込めませんでした"; })
+      .finally(() => { fetching = null; showSync(); if (lastErr === "読み込めませんでした") setSync("ng", "⚠ 読み込めません（押すと再読込）"); });
+  }
+  return fetching.then(() => done && done());
+}
+window.addEventListener("online", () => flush());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+
+// ===== 数の取り出し =====
+const hasPm = (dr, d) => !!(S.pm[dr] && S.pm[dr][d]);
+const slots = (dr, d) => hasPm(dr, d) ? ["am","pm"] : ["am"];
+const get = (dr, d, sl, pi) => (S.q[dr] || {})[`${d}|${sl}|${pi}`] || 0;      // 保存されている数（午後を閉じても残る）
+const val = (dr, d, sl, pi) => (sl === "pm" && !hasPm(dr, d)) ? 0 : get(dr, d, sl, pi);  // 集計に使う数（消した午後は数えない）
+const sumDr = (drs, d, sl, pi) => drs.reduce((a, dr) => a + val(dr, d, sl, pi), 0);
+const hiddenPm = (dr, d) => !hasPm(dr, d) && PRODUCTS.some((p, pi) => get(dr, d, "pm", pi));
+
+// ===== ① 入力 =====
+function renderPick(){
+  let h = `<div class="pick"><p class="pickq">あなたの号車を選んでください</p><div class="pickg">` +
+    S.drivers.map(n => {
+      const days = DATES.filter(d => PRODUCTS.some((p, pi) => val(n, d, "am", pi) || val(n, d, "pm", pi))).length;
+      return `<button class="pickb ${days===DATES.length?"full":""}" data-dr="${esc(n)}"><b>${esc(n)}</b><span>入力済み ${days}/${DATES.length}日分</span></button>`;
+    }).join("") + `</div></div>`;
+  $("#input").innerHTML = h;
+}
+function renderInput(){
+  const dr = S.cur;
+  if (!S.drivers.includes(dr)) return renderPick();
+  let h = `<div class="who"><button class="ghost" id="back">← 号車を選び直す</button><span class="whon">${esc(dr)}</span><span class="lbl">の入力</span></div>
+    <p class="hint">ケース数を入れてください（Enterで下の商品へ）。午後も配達する日は、日付の下の「＋午後」を押すと列が増えます。「午後を閉じる」で閉じても数字は残っていて、もう一度「＋午後」を押すと戻ります（閉じている間は集計に入りません）。</p>
+    <div class="tw"><table class="grid"><thead><tr><th class="pn" rowspan="2">商品</th>`;
+  for (const d of DATES){
+    const pm = hasPm(dr, d);
+    h += `<th colspan="${pm?2:1}">${lab(d)}<br><button class="pmbtn ${pm?"del":""}" data-pm="${d}">${pm?"午後を閉じる":hiddenPm(dr,d)?"＋午後（数字あり）":"＋午後"}</button></th>`;
+  }
+  h += `<th class="tot" rowspan="2">計</th></tr><tr>`;
+  for (const d of DATES){ h += `<th class="sl">午前</th>`; if (hasPm(dr,d)) h += `<th class="sl pm">午後</th>`; }
+  h += `</tr></thead><tbody>`;
+  PRODUCTS.forEach((p, pi) => {
+    h += `<tr><th class="pn">${pname(p)}</th>`;
+    for (const d of DATES) for (const sl of slots(dr, d)){
+      const v = get(dr, d, sl, pi);
+      h += `<td class="${sl}"><input inputmode="numeric" autocomplete="off" data-k="${d}|${sl}|${pi}" value="${v||""}"></td>`;
+    }
+    h += `<td class="tot" id="rt${pi}"></td></tr>`;
+  });
+  h += `<tr class="ft"><th class="pn">合計</th>`;
+  for (const d of DATES) for (const sl of slots(dr, d)) h += `<td class="${sl}" id="ct_${d}_${sl}"></td>`;
+  h += `<td class="tot" id="gt"></td></tr></tbody></table></div>
+    <div class="row"><button class="ghost" id="clearDr">${esc(dr)} の入力を全部消す</button></div>`;
+  $("#input").innerHTML = h;
+  updateInputTotals();
+}
+function updateInputTotals(){
+  const dr = S.cur; let g = 0;
+  PRODUCTS.forEach((p, pi) => {
+    let t = 0; for (const d of DATES) for (const sl of slots(dr, d)) t += get(dr, d, sl, pi);
+    $("#rt"+pi).textContent = t || ""; g += t;
+  });
+  for (const d of DATES) for (const sl of slots(dr, d)){
+    let t = 0; PRODUCTS.forEach((p, pi) => t += get(dr, d, sl, pi));
+    $(`#ct_${d}_${sl}`).textContent = t || "";
+  }
+  $("#gt").textContent = g || "";
+}
+$("#input").addEventListener("input", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const raw = e.target.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/\D/g, "");
+  e.target.value = raw;
+  S.q[S.cur] = S.q[S.cur] || {};
+  if (raw === "" || +raw === 0) delete S.q[S.cur][k]; else S.q[S.cur][k] = +raw;
+  markDirty(S.cur); updateInputTotals();
+});
+$("#input").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.dataset.k) return;
+  e.preventDefault();
+  const [d, sl, pi] = e.target.dataset.k.split("|");
+  const nx = document.querySelector(`[data-k="${d}|${sl}|${+pi+1}"]`);
+  if (nx){ nx.focus(); nx.select(); } else e.target.blur();
+});
+$("#input").addEventListener("focusin", e => { if (e.target.dataset.k) e.target.select(); });
+$("#input").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.dr !== undefined){
+    S.cur = b.dataset.dr; save(); renderInput(); window.scrollTo(0, 0);
+    if (!S.dirty[S.cur]) refresh(() => { if (S.cur && !S.dirty[S.cur] && !document.activeElement.dataset.k) renderInput(); });
+    return;
+  }
+  if (b.id === "back"){ S.cur = ""; save(); flush(); renderInput(); window.scrollTo(0, 0); refresh(() => { if (!S.cur) renderInput(); }); return; }
+  if (b.dataset.pm){
+    const d = b.dataset.pm, dr = S.cur;
+    S.pm[dr] = S.pm[dr] || {};
+    if (hasPm(dr, d)) delete S.pm[dr][d];   // 数字は消さずに残す
+    else S.pm[dr][d] = true;
+    markDirty(dr); renderInput(); return;
+  }
+  if (b.id === "clearDr"){
+    const dr = S.cur;
+    askConfirm(`<b>${esc(dr)}</b> の入力を全部消します。<br>本当に消しますか？<br><small>消した数字は元に戻せません。</small>`, "全部消す", () => {
+      S.q[dr] = {}; S.pm[dr] = {}; markDirty(dr); renderInput();
+    });
+  }
+});
+
+// ===== ② 確認 =====
+function renderCheck(){
+  const who = S.drivers.includes(S.checkWho) ? S.checkWho : "__all";
+  const drs = who === "__all" ? S.drivers : [who];
+  const cols = [];
+  for (const d of DATES){ cols.push([d,"am"]); if (drs.some(dr => hasPm(dr, d))) cols.push([d,"pm"]); }
+  const rows = PRODUCTS.map((p, pi) => {
+    const v = cols.map(([d, sl]) => sumDr(drs, d, sl, pi));
+    return { p, v, t: v.reduce((a,b) => a+b, 0) };
+  });
+  const shown = S.onlyUsed ? rows.filter(r => r.t) : rows;
+  const grand = rows.reduce((a, r) => a + r.t, 0);
+
+  let h = `<div class="bar"><span class="lbl">表示</span><div class="chips">
+    <button class="chip ${who==="__all"?"on":""}" data-who="__all">全員の合計</button>` +
+    S.drivers.map(n => `<button class="chip ${n===who?"on":""}" data-who="${esc(n)}">${esc(n)}</button>`).join("") +
+    `</div></div>
+    <div class="bar"><label class="lbl"><input type="checkbox" id="onlyUsed" ${S.onlyUsed?"checked":""}> 数字のある商品だけ表示</label>
+    <span style="margin-left:auto">期間の合計 <b style="font-size:20px">${grand}</b> ケース</span>${DEMO?"":`<button class="refresh">↻ 最新にする</button>`}</div>`;
+  if (!shown.length){ $("#check").innerHTML = h + `<div class="empty">まだ入力がありません</div>`; return; }
+
+  h += `<div class="tw"><table class="ro"><thead><tr><th class="pn" rowspan="2">商品</th>`;
+  for (const d of DATES){ const n = cols.filter(c => c[0]===d).length; h += `<th colspan="${n}">${lab(d)}</th>`; }
+  h += `<th class="tot" rowspan="2">計</th></tr><tr>`;
+  for (const [, sl] of cols) h += `<th class="sl ${sl}">${sl==="am"?"午前":"午後"}</th>`;
+  h += `</tr></thead><tbody>`;
+  for (const r of shown){
+    h += `<tr><th class="pn">${pname(r.p)}</th>` +
+      r.v.map((x, i) => `<td class="${cols[i][1]} ${x?"":"z"}">${x||"・"}</td>`).join("") +
+      `<td class="tot">${r.t||""}</td></tr>`;
+  }
+  h += `<tr class="ft"><th class="pn">合計</th>` +
+    cols.map((c, i) => `<td class="${c[1]}">${rows.reduce((a, r) => a + r.v[i], 0) || ""}</td>`).join("") +
+    `<td class="tot">${grand}</td></tr>`;
+  h += `<tr class="ft"><th class="pn">1日の計</th>`;
+  for (const d of DATES){
+    const idx = cols.map((c, i) => c[0]===d ? i : -1).filter(i => i >= 0);
+    h += `<td colspan="${idx.length}">${idx.reduce((a, i) => a + rows.reduce((b, r) => b + r.v[i], 0), 0) || ""}</td>`;
+  }
+  h += `<td class="tot">${grand}</td></tr></tbody></table></div>`;
+  $("#check").innerHTML = h;
+}
+$("#check").addEventListener("click", e => {
+  const b = e.target.closest("[data-who]"); if (!b) return;
+  S.checkWho = b.dataset.who; save(); renderCheck();
+});
+$("#check").addEventListener("change", e => {
+  if (e.target.id === "onlyUsed"){ S.onlyUsed = e.target.checked; save(); renderCheck(); }
+});
+
+// ===== ③ 集計の計算 =====
+// 午前分 → 前日の夕方に積む。午後分 → 当日の昼に積む。
+function loadOf(d, sl){
+  if (sl === "am") return { date: addDays(d, -1), slot: 2 };                         // 2=夕方
+  return { date: d, slot: 1 };                                                      // 1=昼
+}
+function isDone(ev){
+  if (ev.date < BASE) return true;
+  if (ev.date > BASE) return false;
+  if (S.loaded === "evening") return true;
+  if (S.loaded === "noon") return ev.slot === 1;
+  return false;
+}
+function calc(){
+  const evs = {};   // 積み込みごと
+  const P = PRODUCTS.map(() => ({ total:0, done:0, remain:0, am:{}, pm:{} }));
+  for (const d of DATES) for (const sl of ["am","pm"]){
+    const ld = loadOf(d, sl), key = ld.date + "|" + ld.slot;
+    PRODUCTS.forEach((p, pi) => {
+      const v = sumDr(S.drivers, d, sl, pi); if (!v) return;
+      const x = P[pi]; x.total += v; x[sl][d] = (x[sl][d] || 0) + v;
+      if (isDone(ld)) x.done += v; else x.remain += v;
+      const ev = evs[key] = evs[key] || { ...ld, key, items: {}, parts: new Set(), total: 0 };
+      ev.items[pi] = (ev.items[pi] || 0) + v; ev.total += v;
+      ev.parts.add(`${lab(d)} ${sl==="am"?"午前":"午後"}分`);
+    });
+  }
+  const list = Object.values(evs).sort((a, b) => a.key < b.key ? -1 : 1);
+  list.forEach(ev => ev.done = isDone(ev));
+  // 在庫が足りなくなる積み込み
+  P.forEach((x, pi) => {
+    x.stock = +S.stock[pi] || 0;
+    x.need = Math.max(0, x.remain - x.stock);
+    let cum = 0; x.shortAt = null;
+    for (const ev of list){ if (ev.done) continue; cum += ev.items[pi] || 0; if (cum > x.stock){ x.shortAt = ev; break; } }
+  });
+  return { P, list };
+}
+const evName = ev => `${lab(ev.date)} ${ev.slot===1?"昼":"夕方"}`;
+
+// ===== ③ 集計 =====
+function renderSum(){
+  const { P, list } = calc();
+  const T = k => P.reduce((a, x) => a + x[k], 0);
+  const need = T("need");
+  const next = list.find(ev => !ev.done);
+  let h = `<div class="ctl">
+    <label>基準日 <input type="date" id="base" value="${BASE}"></label>
+    <label>今日の積み込み
+      <select id="loaded">
+        <option value="none" ${S.loaded==="none"?"selected":""}>まだ積んでいない</option>
+        <option value="noon" ${S.loaded==="noon"?"selected":""}>昼の積み込みまで済んだ</option>
+        <option value="evening" ${S.loaded==="evening"?"selected":""}>夕方の積み込みまで済んだ</option>
+      </select></label>
+    <span class="note" style="margin:0">午前分は前日の夕方、午後分は当日の昼に積む計算です</span>
+    ${DEMO?"":`<button class="refresh">↻ 最新にする</button>`}
+  </div>
+  <div class="cards">
+    <div class="card"><div class="t">期間の配達合計</div><div class="v">${T("total")}<small>ケース</small></div></div>
+    <div class="card"><div class="t">積み込み済み</div><div class="v">${T("done")}<small>ケース</small></div></div>
+    <div class="card"><div class="t">あと持っていく</div><div class="v">${T("remain")}<small>ケース</small></div></div>
+    <div class="card"><div class="t">在庫（④で入力）</div><div class="v">${T("stock")}<small>ケース</small></div></div>
+    <div class="card ${need?"need":"good"}"><div class="t">製造が必要</div><div class="v">${need}<small>ケース</small></div></div>
+  </div>
+  <h2>種類ごとの集計</h2>
+  <div class="tw"><table class="sumt"><thead><tr>
+    <th class="pn">商品</th><th>期間合計</th><th>積み込み済み</th><th>あと持っていく</th><th>在庫</th><th>製造が必要</th><th>足りなくなる積み込み</th>
+  </tr></thead><tbody>`;
+  PRODUCTS.forEach((p, pi) => {
+    const x = P[pi]; if (!x.total && !x.stock) return;
+    h += `<tr><th class="pn">${pname(p)}</th><td>${x.total}</td><td>${x.done}</td><td><b>${x.remain}</b></td><td>${x.stock}</td>
+      <td class="${x.need?"need":"okc"}">${x.need ? x.need : "足りている"}</td>
+      <td class="left">${x.shortAt ? evName(x.shortAt) + " から" : "—"}</td></tr>`;
+  });
+  h += `<tr class="ft"><th class="pn">合計</th><td>${T("total")}</td><td>${T("done")}</td><td>${T("remain")}</td><td>${T("stock")}</td><td>${need}</td><td></td></tr></tbody></table></div>`;
+
+  // 日ごと（午前・午後・1日）
+  h += `<h2>日ごとの配達数（全員の合計）</h2><div class="tw"><table class="ro"><thead><tr><th class="pn">商品</th>` +
+    DATES.map(d => `<th>${lab(d)}</th>`).join("") + `</tr></thead><tbody>`;
+  const cell = (a, p) => (a + p) ? `<div class="daycell"><b>${a+p}</b><span>午前${a}${p?` / 午後${p}`:""}</span></div>` : "・";
+  PRODUCTS.forEach((p, pi) => {
+    const x = P[pi]; if (!x.total) return;
+    h += `<tr><th class="pn">${pname(p)}</th>` + DATES.map(d => {
+      const a = x.am[d] || 0, q = x.pm[d] || 0; return `<td class="${a+q?"":"z"}">${cell(a, q)}</td>`;
+    }).join("") + `</tr>`;
+  });
+  h += `<tr class="ft"><th class="pn">1日の計</th>` + DATES.map(d => {
+    const a = P.reduce((s, x) => s + (x.am[d]||0), 0), q = P.reduce((s, x) => s + (x.pm[d]||0), 0);
+    return `<td>${cell(a, q)}</td>`;
+  }).join("") + `</tr></tbody></table></div>`;
+
+  // 積み込み予定
+  h += `<h2>積み込み予定</h2>`;
+  if (!list.length) h += `<div class="empty">まだ入力がありません</div>`;
+  for (const ev of list){
+    const tag = ev.done ? "済み" : ev === next ? "次の積み込み" : "予定";
+    h += `<details class="ev ${ev.done?"done":""} ${ev===next?"next":""}" ${ev===next?"open":""}>
+      <summary><span><b>${evName(ev)}</b><span class="tag">${tag}</span><br><small style="color:var(--sub)">${[...ev.parts].join("・")}</small></span>
+      <span class="n">${ev.total}<small style="font-weight:normal;font-size:12px"> ケース</small></span></summary>
+      <ul>${PRODUCTS.map((p, pi) => ev.items[pi] ? `<li>${esc(p[0])}：${ev.items[pi]}</li>` : "").join("")}</ul></details>`;
+  }
+  h += `<p class="note">「あと持っていく」は、基準日と今日の積み込み状況から、まだ積んでいない分を足した数です。午前分は前日の夕方、午後分は当日の昼に積む前提で計算しています。</p>`;
+  $("#sum").innerHTML = h;
+}
+$("#sum").addEventListener("change", e => {
+  if (e.target.id === "base"){ BASE = e.target.value || TODAY; }
+  if (e.target.id === "loaded"){ S.loaded = e.target.value; S.loadedDay = TODAY; save(); }
+  renderSum();
+});
+
+// ===== ④ 在庫 =====
+function renderStock(){
+  const { P } = calc();
+  let h = `<p class="hint">今ある在庫をケース数で入れてください。入れるとすぐ ③集計 の「製造が必要」に反映します。<br>
+    Excelなどからコピーした数字の列（この表と同じ並び）は、レギュラーの枠に貼り付けると下へ順に入ります。下の枠に貼り付けても入ります（「商品名＋数字」の2列でもOK）。</p>
+    <textarea class="paste" id="pasteBox" placeholder="ここに貼り付け（数字だけの列／商品名と数字の2列）"></textarea>
+    <div class="tw"><table class="sumt stk"><thead><tr><th class="pn">商品</th><th>在庫（ケース）</th><th>あと持っていく</th><th>製造が必要</th></tr></thead><tbody>`;
+  PRODUCTS.forEach((p, pi) => {
+    const x = P[pi];
+    h += `<tr><th class="pn">${pname(p)}</th>
+      <td><input inputmode="numeric" autocomplete="off" data-s="${pi}" value="${S.stock[pi] ?? ""}"></td>
+      <td>${x.remain || "・"}</td><td id="nd${pi}" class="${x.need?"need":"okc"}">${x.need || (x.remain ? "足りている" : "・")}</td></tr>`;
+  });
+  h += `</tbody></table></div><div class="row"><span class="note" id="stockAt">${S.stockAt ? "最終更新：" + esc(S.stockAt) : ""}</span></div>`;
+  $("#stock").innerHTML = h;
+}
+const z2h = s => String(s).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+const normName = s => z2h(s).replace(/[\s　]/g, "").replace(/[()]/g, m => m === "(" ? "（" : "）");
+function stampStock(){ const t = new Date(); S.stockAt = `${t.getMonth()+1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2,"0")}`; }
+// 貼り付け：数字だけの列は start の商品から下へ順に。商品名つきの行は名前で合わせる。
+function applyPaste(text, start){
+  const lines = text.replace(/\r/g, "").split("\n");
+  while (lines.length && !lines[lines.length-1].trim()) lines.pop();
+  let pos = start, n = 0;
+  for (const line of lines){
+    const cells = line.split(/\t|,/).map(c => c.trim());
+    const byName = PRODUCTS.findIndex(p => cells.some(c => c && normName(c) === normName(p[0])));
+    const numCells = cells.filter(c => !(byName >= 0 && normName(c) === normName(PRODUCTS[byName][0])));
+    const num = numCells.reverse().map(c => z2h(c).trim()).find(c => /^\d+$/.test(c));
+    if (byName < 0 && num === undefined && cells.some(c => c)) continue;   // 見出しなど文字だけの行はとばす
+    const pi = byName >= 0 ? byName : pos;
+    if (byName < 0) pos++;
+    if (pi >= PRODUCTS.length) continue;
+    if (num === undefined) delete S.stock[pi]; else S.stock[pi] = +num;
+    n++;
+  }
+  if (!n) return 0;
+  stampStock(); markStock(); renderStock();
+  return n;
+}
+$("#stock").addEventListener("paste", e => {
+  const text = (e.clipboardData || window.clipboardData).getData("text");
+  if (e.target.id === "pasteBox"){
+    e.preventDefault();
+    const n = applyPaste(text, 0);
+    if (n) $("#pasteBox").placeholder = `${n}件を入れました。続けて貼り付けもできます`;
+    return;
+  }
+  const pi = e.target.dataset.s; if (pi === undefined) return;
+  if (!/[\n\t]/.test(text.trim())) return;   // 1つだけの数字は普通に入力
+  e.preventDefault();
+  applyPaste(text, +pi);
+});
+$("#stock").addEventListener("input", e => {
+  const pi = e.target.dataset.s; if (pi === undefined) return;
+  const raw = z2h(e.target.value).replace(/\D/g, "");
+  e.target.value = raw;
+  if (raw === "") delete S.stock[pi]; else S.stock[pi] = +raw;
+  stampStock();
+  markStock();
+  const x = calc().P[pi], td = $("#nd"+pi);
+  td.className = x.need ? "need" : "okc"; td.textContent = x.need || (x.remain ? "足りている" : "・");
+  $("#stockAt").textContent = "最終更新：" + S.stockAt;
+});
+$("#stock").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.target.dataset.s === undefined) return;
+  e.preventDefault();
+  const nx = document.querySelector(`[data-s="${+e.target.dataset.s+1}"]`);
+  if (nx){ nx.focus(); nx.select(); } else e.target.blur();
+});
+
+// ===== 確認ダイアログ =====
+function askConfirm(msgHtml, okLabel, onOk){
+  const bg = document.createElement("div");
+  bg.className = "modal";
+  bg.innerHTML = `<div class="mbox"><p>${msgHtml}</p><div class="mbtns">
+    <button class="mcancel">やめる</button><button class="mok">${esc(okLabel)}</button></div></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector(".mcancel").onclick = close;
+  bg.onclick = e => { if (e.target === bg) close(); };
+  bg.querySelector(".mok").onclick = () => { close(); onOk(); };
+  bg.querySelector(".mcancel").focus();
+}
+
+// ===== タブ =====
+const R = { input:renderInput, check:renderCheck, sum:renderSum, stock:renderStock };
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".sheet").forEach(x => x.classList.toggle("on", x.id === b.dataset.t));
+  R[b.dataset.t](); window.scrollTo(0, 0);
+  if (b.dataset.t !== "input") refresh(() => { if ($("#" + b.dataset.t).classList.contains("on") && !(document.activeElement.dataset.s !== undefined)) R[b.dataset.t](); });
+});
+$("#sync").addEventListener("click", () => {
+  if (lastErr === "読み込めませんでした"){ lastErr = ""; const t = document.querySelector("#tabs button.on").dataset.t; refresh(() => R[t]()); }
+  else { lastErr = ""; flush(); }
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".refresh")) return;
+  const t = document.querySelector("#tabs button.on").dataset.t;
+  refresh(() => R[t]());
+});
+if (IS_ADMIN) document.body.classList.add("admin");
+if (DEMO) $("#demo").hidden = false;
+showSync();
+renderInput();
+refresh(() => { if (!S.cur) renderInput(); });
+flush();
+</script>
+</body>
+</html>
