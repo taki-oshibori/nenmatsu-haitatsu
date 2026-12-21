@@ -161,7 +161,7 @@ const IS_ADMIN = DEMO || !!ADMIN_KEY;
 
 function blank(){
   return { drivers:DRIVERS.slice(), cur:"", q:{}, pm:{}, stock:{}, stockAt:"",
-           checkWho:"__all", onlyUsed:true, loaded:"none", loadedDay:"",
+           checkWho:"__all", onlyUsed:false, loaded:"none", loadedDay:"",
            dirty:{}, dirtyStock:false };
 }
 function sample(){
@@ -609,6 +609,11 @@ $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".sheet").forEach(x => x.classList.toggle("on", x.id === b.dataset.t));
+  if (b.dataset.t === "check"){
+    // 確認を開くたび：①で選んでいる号車を表示し、「数字のある商品だけ」はオフから
+    if (S.drivers.includes(S.cur)) S.checkWho = S.cur;
+    S.onlyUsed = false; save();
+  }
   R[b.dataset.t](); window.scrollTo(0, 0);
   if (b.dataset.t !== "input") refresh(() => { if ($("#" + b.dataset.t).classList.contains("on") && !(document.activeElement.dataset.s !== undefined)) R[b.dataset.t](); });
 });
