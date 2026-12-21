@@ -292,11 +292,13 @@ function renderInput(){
   h += `<th class="tot" rowspan="2">計</th></tr><tr>`;
   for (const d of DATES){ h += `<th class="sl">午前</th>`; if (hasPm(dr,d)) h += `<th class="sl pm">午後</th>`; }
   h += `</tr></thead><tbody>`;
+  const colNo = {}; let cn = 0;
+  for (const d of DATES) for (const sl of slots(dr, d)) colNo[d + sl] = cn++;
   PRODUCTS.forEach((p, pi) => {
     h += `<tr><th class="pn">${pname(p)}</th>`;
     for (const d of DATES) for (const sl of slots(dr, d)){
       const v = get(dr, d, sl, pi);
-      h += `<td class="${sl}"><input inputmode="numeric" autocomplete="off" data-k="${d}|${sl}|${pi}" value="${v||""}"></td>`;
+      h += `<td class="${sl}"><input type="tel" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" tabindex="${colNo[d+sl]*PRODUCTS.length + pi + 1}" data-k="${d}|${sl}|${pi}" value="${v||""}"></td>`;
     }
     h += `<td class="tot" id="rt${pi}"></td></tr>`;
   });
@@ -327,13 +329,23 @@ $("#input").addEventListener("input", e => {
   if (raw === "" || +raw === 0) delete S.q[S.cur][k]; else S.q[S.cur][k] = +raw;
   markDirty(S.cur); updateInputTotals();
 });
-$("#input").addEventListener("keydown", e => {
-  if (e.key !== "Enter" || !e.target.dataset.k) return;
+// 数字以外は入れない（全角の数字は半角にする）
+function digitsOnly(e){
+  if (e.inputType && e.inputType.startsWith("insert") && e.data && !/[0-9０-９]/.test(e.data) && e.cancelable) e.preventDefault();
+}
+// Enter（日本語入力の確定中のEnterも）1回で下の商品へ。いちばん下なら次の列の一番上へ
+function enterDown(e, attr){
+  const isEnter = e.key === "Enter" || e.keyCode === 13 || (e.keyCode === 229 && e.code === "Enter");
+  if (!isEnter || e.target.dataset[attr] === undefined) return;
   e.preventDefault();
-  const [d, sl, pi] = e.target.dataset.k.split("|");
-  const nx = document.querySelector(`[data-k="${d}|${sl}|${+pi+1}"]`);
-  if (nx){ nx.focus(); nx.select(); } else e.target.blur();
-});
+  const all = [...document.querySelectorAll(`input[data-${attr}]`)].sort((a, b) => a.tabIndex - b.tabIndex);
+  const i = all.indexOf(e.target), nx = all[i + 1];
+  const cur = e.target;
+  setTimeout(() => { cur.value = z2h(cur.value).replace(/\D/g, ""); }, 0);
+  if (nx){ nx.focus(); nx.select(); nx.scrollIntoView({ block:"nearest", inline:"nearest" }); } else cur.blur();
+}
+$("#input").addEventListener("beforeinput", digitsOnly);
+$("#input").addEventListener("keydown", e => enterDown(e, "k"));
 $("#input").addEventListener("focusin", e => { if (e.target.dataset.k) e.target.select(); });
 $("#input").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -360,7 +372,11 @@ $("#input").addEventListener("click", e => {
 
 // ===== ② 確認 =====
 function renderCheck(){
-  const who = S.drivers.includes(S.checkWho) ? S.checkWho : "__all";
+  if (!IS_ADMIN && !S.drivers.includes(S.cur)){
+    $("#check").innerHTML = `<div class="empty">先に「① 入力」で自分の号車を選んでください<br><br><button class="pickb" id="goInput" style="padding:10px 18px"><b style="font-size:16px">① 入力へ</b></button></div>`;
+    return;
+  }
+  const who = !IS_ADMIN ? S.cur : S.drivers.includes(S.checkWho) ? S.checkWho : "__all";
   const drs = who === "__all" ? S.drivers : [who];
   const cols = [];
   for (const d of DATES){ cols.push([d,"am"]); if (drs.some(dr => hasPm(dr, d))) cols.push([d,"pm"]); }
@@ -371,10 +387,13 @@ function renderCheck(){
   const shown = S.onlyUsed ? rows.filter(r => r.t) : rows;
   const grand = rows.reduce((a, r) => a + r.t, 0);
 
-  let h = `<div class="bar"><span class="lbl">表示</span><div class="chips">
+  let h = !IS_ADMIN
+    ? `<div class="who"><span class="whon">${esc(who)}</span><span class="lbl">の入力内容</span></div>`
+    : `<div class="bar"><span class="lbl">表示</span><div class="chips">
     <button class="chip ${who==="__all"?"on":""}" data-who="__all">全員の合計</button>` +
     S.drivers.map(n => `<button class="chip ${n===who?"on":""}" data-who="${esc(n)}">${esc(n)}</button>`).join("") +
-    `</div></div>
+    `</div></div>`;
+  h += `
     <div class="bar"><label class="lbl"><input type="checkbox" id="onlyUsed" ${S.onlyUsed?"checked":""}> 数字のある商品だけ表示</label>
     <span style="margin-left:auto">期間の合計 <b style="font-size:20px">${grand}</b> ケース</span>${DEMO?"":`<button class="refresh">↻ 最新にする</button>`}</div>`;
   if (!shown.length){ $("#check").innerHTML = h + `<div class="empty">まだ入力がありません</div>`; return; }
@@ -401,6 +420,7 @@ function renderCheck(){
   $("#check").innerHTML = h;
 }
 $("#check").addEventListener("click", e => {
+  if (e.target.closest("#goInput")){ document.querySelector('#tabs [data-t="input"]').click(); return; }
   const b = e.target.closest("[data-who]"); if (!b) return;
   S.checkWho = b.dataset.who; save(); renderCheck();
 });
@@ -528,7 +548,7 @@ function renderStock(){
   PRODUCTS.forEach((p, pi) => {
     const x = P[pi];
     h += `<tr><th class="pn">${pname(p)}</th>
-      <td><input inputmode="numeric" autocomplete="off" data-s="${pi}" value="${S.stock[pi] ?? ""}"></td>
+      <td><input type="tel" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" tabindex="${pi + 1}" data-s="${pi}" value="${S.stock[pi] ?? ""}"></td>
       <td>${x.remain || "・"}</td><td id="nd${pi}" class="${x.need?"need":"okc"}">${x.need || (x.remain ? "足りている" : "・")}</td></tr>`;
   });
   h += `</tbody></table></div><div class="row"><span class="note" id="stockAt">${S.stockAt ? "最終更新：" + esc(S.stockAt) : ""}</span></div>`;
@@ -582,12 +602,8 @@ $("#stock").addEventListener("input", e => {
   td.className = x.need ? "need" : "okc"; td.textContent = x.need || (x.remain ? "足りている" : "・");
   $("#stockAt").textContent = "最終更新：" + S.stockAt;
 });
-$("#stock").addEventListener("keydown", e => {
-  if (e.key !== "Enter" || e.target.dataset.s === undefined) return;
-  e.preventDefault();
-  const nx = document.querySelector(`[data-s="${+e.target.dataset.s+1}"]`);
-  if (nx){ nx.focus(); nx.select(); } else e.target.blur();
-});
+$("#stock").addEventListener("keydown", e => enterDown(e, "s"));
+$("#stock").addEventListener("beforeinput", digitsOnly);
 
 // ===== 確認ダイアログ =====
 function askConfirm(msgHtml, okLabel, onOk){
